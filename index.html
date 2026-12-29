@@ -101,15 +101,15 @@
   <!-- Hidden file input fallback for gallery/camera -->
   <input id="file-input" type="file" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
 
-  <!-- Loading overlay -->
-  <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full text-center space-y-3">
+  <!-- Loading overlay (native dialog so it always renders above other open modals) -->
+  <dialog id="loading-overlay" class="rounded-2xl shadow-2xl p-6 w-[min(90vw,360px)] text-center">
+    <div class="space-y-3">
       <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
       <p id="loading-text" class="font-semibold text-slate-900">Foto analyseren met Gemini AI...</p>
-      <p class="text-xs text-gray-500">Even geduld, de sticker wordt uitgelezen.</p>
+      <p id="loading-subtext" class="text-xs text-gray-500">Even geduld, de foto wordt uitgelezen.</p>
       <button type="button" onclick="cancelAnalysis()" class="mt-1 px-4 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Annuleren</button>
     </div>
-  </div>
+  </dialog>
 
   <!-- Manual Add Modal -->
   <dialog id="form-modal" class="rounded-2xl shadow-2xl p-0 w-[min(94vw,560px)]">
@@ -233,6 +233,8 @@
         <p class="font-semibold">⚠ Twijfel gedetecteerd bij één of meer velden</p>
         <p id="verify-warning-text" class="text-xs"></p>
       </div>
+
+      <div id="verify-color-status" class="hidden p-3 rounded-xl text-xs font-medium"></div>
 
       <div id="color-recheck-box" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="text-sm text-amber-900">
@@ -464,9 +466,30 @@
       }
     }
 
-    function setLoading(show, text = 'Foto analyseren met Gemini AI...') {
+    function setLoading(show, text = 'Foto analyseren met Gemini AI...', subtext = 'Even geduld, de foto wordt uitgelezen.') {
+      const dialog = document.getElementById('loading-overlay');
       document.getElementById('loading-text').textContent = text;
-      document.getElementById('loading-overlay').classList.toggle('hidden', !show);
+      document.getElementById('loading-subtext').textContent = subtext;
+      if (show) {
+        if (!dialog.open) dialog.showModal();
+      } else {
+        if (dialog.open) dialog.close();
+      }
+    }
+
+    function setVerifyColorStatus(message = '', type = 'success') {
+      const el = document.getElementById('verify-color-status');
+      if (!message) {
+        el.className = 'hidden p-3 rounded-xl text-xs font-medium';
+        el.textContent = '';
+        return;
+      }
+      el.textContent = message;
+      el.className = 'p-3 rounded-xl text-xs font-medium ' + (
+        type === 'success'
+          ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+          : 'bg-amber-50 border border-amber-200 text-amber-900'
+      );
     }
 
     // Settings modal
@@ -792,10 +815,13 @@
           openVerifyModal(result);
         }
       } catch (err) {
-        if (err.name === 'AbortError') {
-          showStatus('AI-analyse geannuleerd of time-out (45s). Probeer het opnieuw.', 'error');
+        const msg = err.name === 'AbortError'
+          ? 'AI-analyse geannuleerd of time-out (45s). Probeer het opnieuw.'
+          : 'AI-analyse mislukt: ' + err.message;
+        if (mode === 'color' && document.getElementById('verify-modal').open) {
+          setVerifyColorStatus(msg, 'error');
         } else {
-          showStatus('AI-analyse mislukt: ' + err.message, 'error');
+          showStatus(msg, 'error');
         }
       } finally {
         clearTimeout(timeoutId);
@@ -808,6 +834,7 @@
     function openVerifyModal(data) {
       const form = document.getElementById('verify-form');
       form.querySelectorAll('.field-uncertain').forEach((el) => el.classList.remove('field-uncertain'));
+      setVerifyColorStatus('');
 
       const hex = normalizeHex(data.kleurHex);
       const gewichtVal = Number(data.gewicht ?? data.gewichtPerRol ?? 1) || 1;
@@ -893,7 +920,9 @@
       if (!document.getElementById('verify-modal').open) {
         document.getElementById('verify-modal').showModal();
       }
-      showStatus(`Kleur bijgewerkt op basis van filamentfoto: ${data.kleur} (${hex.toUpperCase()})`, 'success');
+      const msg = `✓ Kleur bijgewerkt op basis van filamentfoto: ${data.kleur} (${hex.toUpperCase()})`;
+      setVerifyColorStatus(msg, 'success');
+      showStatus(msg, 'success');
     }
 
     function closeVerify() {
@@ -935,6 +964,11 @@
 
     // Clean up camera when dialog closes via Escape
     document.getElementById('camera-modal').addEventListener('close', stopCameraStream);
+    // Cancel active request if loading dialog is dismissed with Escape
+    document.getElementById('loading-overlay').addEventListener('cancel', (event) => {
+      event.preventDefault();
+      cancelAnalysis();
+    });
 
     // Dutch Excel CSV export (UTF-8 BOM, semicolon delimiter, comma decimal)
     function csvCell(value) {
