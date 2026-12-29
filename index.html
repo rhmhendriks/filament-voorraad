@@ -367,17 +367,53 @@
       }
     }
 
+    function isDefaultSeedInventory(list) {
+      return Array.isArray(list) && list.length === 1
+        && list[0].merk === 'Creality'
+        && list[0].materiaal === 'EN-PLA'
+        && list[0].opmerking === 'Code: 5B42612000020A';
+    }
+
     async function loadServerInventory() {
       if (!serverPersistenceEnabled) return;
       try {
         const res = await fetch('/api/inventory', { cache: 'no-store' });
         if (!res.ok) return;
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          inventory = data;
-          localStorage.setItem('filamentInventory', JSON.stringify(inventory));
+        const serverData = await res.json();
+        if (!Array.isArray(serverData)) return;
+
+        // Protect existing browser localStorage data during first migration to server storage
+        const localHasRealData = Array.isArray(inventory) && inventory.length > 0 && !isDefaultSeedInventory(inventory);
+        const serverIsOnlySeedOrEmpty = serverData.length === 0 || isDefaultSeedInventory(serverData);
+
+        if (localHasRealData && serverIsOnlySeedOrEmpty) {
+          // Backup locally and migrate browser inventory up to the server
+          localStorage.setItem('filamentInventory_backup', JSON.stringify(inventory));
+          const putRes = await fetch('/api/inventory', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(inventory)
+          });
+          if (putRes.ok) {
+            const migrated = await putRes.json();
+            if (Array.isArray(migrated)) {
+              inventory = migrated;
+              localStorage.setItem('filamentInventory', JSON.stringify(inventory));
+            }
+          }
           render();
+          showStatus('Je bestaande browser-voorraad is automatisch overgezet naar de Docker-opslag.', 'success');
+          return;
         }
+
+        // Keep one-time backup before replacing localStorage with server data
+        if (localHasRealData && !localStorage.getItem('filamentInventory_backup')) {
+          localStorage.setItem('filamentInventory_backup', JSON.stringify(inventory));
+        }
+
+        inventory = serverData;
+        localStorage.setItem('filamentInventory', JSON.stringify(inventory));
+        render();
       } catch (_) {}
     }
 
