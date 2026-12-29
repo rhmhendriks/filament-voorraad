@@ -1,0 +1,11 @@
+services:
+  filament-voorraad:
+    image: ghcr.io/rhmhendriks/filament-voorraad:latest
+    container_name: filament-voorraad
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Plak hier je eigen Gemini API-sleutel (alleen lokaal op je NAS, niet in GitHub!)
+      - GEMINI_API_KEY=JOUW_GEMINI_API_KEY_HIER
+      - GEMINI_MODEL=gemini-3-flash-preview

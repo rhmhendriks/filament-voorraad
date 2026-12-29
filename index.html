@@ -4,69 +4,912 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Filament Voorraad">
   <title>3D Filament Voorraad</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>body{font-family:Inter,sans-serif;background:#f3f4f6}</style>
+  <style>
+    body { font-family: Inter, sans-serif; background: #f3f4f6; }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.65); }
+    .field-uncertain {
+      background-color: #fffbeb !important;
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    }
+  </style>
 </head>
-<body class="p-4 sm:p-8 text-gray-800">
+<body class="p-3 sm:p-8 text-gray-800">
   <main class="max-w-6xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100">
-    <header class="bg-slate-900 text-white p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-      <div><h1 class="text-2xl font-bold tracking-tight">◎ Mijn 3D Filament Voorraad</h1><p class="text-slate-300 text-sm mt-1">Beheer je rollen en exporteer eenvoudig naar Excel.</p></div>
-      <div class="flex flex-wrap gap-3">
-        <button onclick="openForm()" class="bg-slate-700 hover:bg-slate-600 font-semibold py-2.5 px-4 rounded-xl text-sm">+ Handmatig toevoegen</button>
-        <button onclick="document.getElementById('sticker-input').click()" class="bg-blue-600 hover:bg-blue-500 font-semibold py-2.5 px-5 rounded-xl text-sm">Sticker Scannen (AI)</button>
-        <input id="sticker-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanSticker(event)">
-        <button onclick="exportToCSV()" class="bg-emerald-500 hover:bg-emerald-600 font-semibold py-2.5 px-5 rounded-xl text-sm">Download Excel (.csv)</button>
+    <!-- Header -->
+    <header class="bg-slate-900 text-white p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <span>◎</span> Mijn 3D Filament Voorraad
+        </h1>
+        <p class="text-slate-300 text-sm mt-1">Beheer je rollen, scan stickers met AI en exporteer naar Excel.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" onclick="openForm()" class="bg-slate-700 hover:bg-slate-600 transition font-semibold py-2.5 px-4 rounded-xl text-sm">
+          + Handmatig toevoegen
+        </button>
+        <button type="button" onclick="startScan('sticker')" class="bg-blue-600 hover:bg-blue-500 transition font-semibold py-2.5 px-4 rounded-xl text-sm flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Sticker Scannen (AI)
+        </button>
+        <button type="button" onclick="exportToCSV()" class="bg-emerald-500 hover:bg-emerald-600 transition font-semibold py-2.5 px-4 rounded-xl text-sm">
+          Download Excel (.csv)
+        </button>
+        <button type="button" onclick="openSettings()" title="API-sleutel instellingen" aria-label="Instellingen (Gemini API-sleutel)" class="relative bg-slate-800 hover:bg-slate-700 border border-slate-700 transition p-2.5 rounded-xl">
+          <svg class="w-5 h-5 text-slate-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <span id="api-status-dot" class="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-slate-900 bg-amber-400"></span>
+        </button>
       </div>
     </header>
-    <div id="status" class="hidden px-6 py-4 text-sm border-b"></div>
-    <section class="grid grid-cols-2 sm:grid-cols-4 gap-4 p-6 bg-slate-50 border-b border-gray-200">
-      <div class="bg-white p-4 rounded-xl shadow-sm border"><p class="text-xs font-medium text-gray-500 uppercase">Totaal aantal rollen</p><p id="stat-rolls" class="text-2xl font-bold text-slate-900 mt-1">0</p></div>
-      <div class="bg-white p-4 rounded-xl shadow-sm border"><p class="text-xs font-medium text-gray-500 uppercase">Totaal gewicht</p><p id="stat-weight" class="text-2xl font-bold text-slate-900 mt-1">0,0 kg</p></div>
-      <div class="bg-white p-4 rounded-xl shadow-sm border"><p class="text-xs font-medium text-gray-500 uppercase">Verschillende merken</p><p id="stat-brands" class="text-2xl font-bold text-slate-900 mt-1">0</p></div>
-      <div class="bg-white p-4 rounded-xl shadow-sm border"><p class="text-xs font-medium text-gray-500 uppercase">Materialen</p><p id="stat-materials" class="text-sm font-semibold text-slate-800 mt-2">-</p></div>
-    </section>
-    <div class="overflow-x-auto p-6"><table class="w-full text-left border-collapse min-w-[950px]"><thead><tr class="border-b-2 text-xs font-semibold text-gray-500 uppercase tracking-wider"><th class="pb-3 px-3">Merk</th><th class="pb-3 px-3">Materiaal</th><th class="pb-3 px-3">Kleur</th><th class="pb-3 px-3">Diameter</th><th class="pb-3 px-3">Gewicht/Rol</th><th class="pb-3 px-3">Print Temp.</th><th class="pb-3 px-3">Bed Temp.</th><th class="pb-3 px-3">Aantal</th><th class="pb-3 px-3">Opmerking</th><th class="pb-3 px-3 text-right">Actie</th></tr></thead><tbody id="inventory" class="divide-y divide-gray-100 text-sm"></tbody></table><p id="empty" class="hidden text-center text-gray-500 py-12">Je voorraad is leeg. Voeg je eerste rol toe.</p></div>
-  </main>
-  <dialog id="form-modal" class="rounded-2xl shadow-2xl p-0 w-[min(94vw,560px)] backdrop:bg-slate-900/60">
-    <form id="filament-form" class="p-6 space-y-3" onsubmit="saveFilament(event)">
-      <div class="flex justify-between items-center mb-3"><h2 class="text-xl font-bold">Filament toevoegen</h2><button type="button" onclick="closeForm()" class="text-gray-500 text-xl" aria-label="Sluiten">×</button></div>
-      <div class="grid grid-cols-2 gap-3">
-        <label class="text-xs font-semibold text-gray-600">Merk<input name="merk" required class="mt-1 w-full border rounded-lg px-3 py-2 text-sm" value=""></label>
-        <label class="text-xs font-semibold text-gray-600">Materiaal<input name="materiaal" required class="mt-1 w-full border rounded-lg px-3 py-2 text-sm" value="PLA"></label>
-        <label class="text-xs font-semibold text-gray-600">Kleur<input name="kleur" required class="mt-1 w-full border rounded-lg px-3 py-2 text-sm"></label>
-        <label class="text-xs font-semibold text-gray-600">Kleurcode<input name="kleurHex" type="color" value="#3b82f6" class="mt-1 w-full h-10 border rounded-lg p-1"></label>
-        <label class="text-xs font-semibold text-gray-600">Diameter<input name="diameter" required value="1.75mm" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm"></label>
-        <label class="text-xs font-semibold text-gray-600">Gewicht per rol (kg)<input name="gewichtPerRol" type="number" min="0.1" step="0.1" required value="1" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm"></label>
-        <label class="text-xs font-semibold text-gray-600">Printtemperatuur<input name="printTemp" required placeholder="195-220°C" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm"></label>
-        <label class="text-xs font-semibold text-gray-600">Bedtemperatuur<input name="bedTemp" required placeholder="50-60°C" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm"></label>
+
+    <!-- Status banner -->
+    <div id="status" class="hidden px-6 py-3.5 text-sm border-b"></div>
+
+    <!-- Stats -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 p-5 sm:p-6 bg-slate-50 border-b border-gray-200">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+        <p class="text-xs font-medium text-gray-500 uppercase">Totaal aantal rollen</p>
+        <p id="stat-rolls" class="text-2xl font-bold text-slate-900 mt-1">0</p>
       </div>
-      <label class="block text-xs font-semibold text-gray-600">Opmerking / artikelnummer<input name="opmerking" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm"></label>
-      <div class="flex justify-end gap-2 pt-3"><button type="button" onclick="closeForm()" class="px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100">Annuleren</button><button class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Opslaan in voorraad</button></div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+        <p class="text-xs font-medium text-gray-500 uppercase">Totaal gewicht</p>
+        <p id="stat-weight" class="text-2xl font-bold text-slate-900 mt-1">0,0 kg</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+        <p class="text-xs font-medium text-gray-500 uppercase">Verschillende merken</p>
+        <p id="stat-brands" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+        <p class="text-xs font-medium text-gray-500 uppercase">Materialen</p>
+        <p id="stat-materials" class="text-sm font-semibold text-slate-800 mt-2">-</p>
+      </div>
+    </section>
+
+    <!-- Table -->
+    <div class="overflow-x-auto p-5 sm:p-6">
+      <table class="w-full text-left border-collapse min-w-[950px]">
+        <thead>
+          <tr class="border-b-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+            <th class="pb-3 px-3">Merk</th>
+            <th class="pb-3 px-3">Materiaal</th>
+            <th class="pb-3 px-3">Kleur</th>
+            <th class="pb-3 px-3">Diameter</th>
+            <th class="pb-3 px-3">Gewicht/Rol</th>
+            <th class="pb-3 px-3">Print Temp.</th>
+            <th class="pb-3 px-3">Bed Temp.</th>
+            <th class="pb-3 px-3">Aantal</th>
+            <th class="pb-3 px-3">Opmerking</th>
+            <th class="pb-3 px-3 text-right">Actie</th>
+          </tr>
+        </thead>
+        <tbody id="inventory" class="divide-y divide-gray-100 text-sm"></tbody>
+      </table>
+      <p id="empty" class="hidden text-center text-gray-500 py-12">Je voorraad is leeg. Voeg je eerste rol toe.</p>
+    </div>
+  </main>
+
+  <!-- Hidden file input fallback for gallery/camera -->
+  <input id="file-input" type="file" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+
+  <!-- Loading overlay -->
+  <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full text-center space-y-3">
+      <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <p id="loading-text" class="font-semibold text-slate-900">Foto analyseren met Gemini AI...</p>
+      <p class="text-xs text-gray-500">Even geduld, de sticker wordt uitgelezen.</p>
+    </div>
+  </div>
+
+  <!-- Manual Add Modal -->
+  <dialog id="form-modal" class="rounded-2xl shadow-2xl p-0 w-[min(94vw,560px)]">
+    <form id="filament-form" class="p-6 space-y-3" onsubmit="saveFilament(event)">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-xl font-bold text-slate-900">Filament toevoegen</h2>
+        <button type="button" onclick="closeForm()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none" aria-label="Sluiten">×</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="text-xs font-semibold text-gray-600">Merk
+          <input name="merk" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="bv. Creality">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Materiaal
+          <input name="materiaal" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" value="PLA">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Kleur
+          <input name="kleur" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="bv. Rood">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Kleurcode
+          <input name="kleurHex" type="color" value="#3b82f6" class="mt-1 w-full h-10 border border-gray-300 rounded-lg p-1 cursor-pointer">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Diameter
+          <input name="diameter" required value="1.75mm" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Gewicht per rol (kg)
+          <input name="gewichtPerRol" type="number" min="0.05" step="0.05" required value="1" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Printtemperatuur
+          <input name="printTemp" required placeholder="195-220°C" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Bedtemperatuur
+          <input name="bedTemp" required placeholder="50-60°C" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+      </div>
+      <label class="block text-xs font-semibold text-gray-600">Opmerking / artikelnummer
+        <input name="opmerking" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="Optioneel">
+      </label>
+      <div class="flex justify-end gap-2 pt-3">
+        <button type="button" onclick="closeForm()" class="px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm font-medium">Annuleren</button>
+        <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Opslaan in voorraad</button>
+      </div>
     </form>
   </dialog>
+
+  <!-- Settings Modal (API key) -->
+  <dialog id="settings-modal" class="rounded-2xl shadow-2xl p-0 w-[min(94vw,480px)]">
+    <form class="p-6 space-y-4" onsubmit="saveApiKey(event)">
+      <div class="flex justify-between items-center">
+        <h2 class="text-xl font-bold text-slate-900">Gemini AI Instellingen</h2>
+        <button type="button" onclick="closeSettings()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none" aria-label="Sluiten">×</button>
+      </div>
+
+      <div id="settings-alert" class="hidden p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-900"></div>
+
+      <div id="server-proxy-info" class="hidden p-3 rounded-xl text-sm bg-emerald-50 border border-emerald-200 text-emerald-900">
+        ✓ <strong>Server-side API-sleutel actief</strong> (via Docker omgevingsvariabele <code>GEMINI_API_KEY</code>). Je hoeft hieronder geen sleutel in te vullen.
+      </div>
+
+      <p class="text-sm text-gray-600">
+        De AI-stickerscanner gebruikt Google Gemini. Je sleutel wordt alleen lokaal in de browser (<code>localStorage</code>) opgeslagen en <strong>nooit</strong> naar GitHub verstuurd.
+      </p>
+
+      <div>
+        <label for="api-key-input" class="block text-xs font-semibold text-gray-700 mb-1">Gemini API-sleutel</label>
+        <input id="api-key-input" type="password" autocomplete="off" placeholder="AIza..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <p class="text-xs text-gray-500 mt-1.5">
+          Nog geen sleutel? Maak gratis een sleutel aan via
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium">Google AI Studio</a>.
+        </p>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <button type="button" onclick="clearApiKey()" class="text-xs text-red-600 hover:text-red-700 font-medium">Sleutel wissen</button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeSettings()" class="px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm font-medium">Annuleren</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Opslaan</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Live Camera Modal -->
+  <dialog id="camera-modal" class="rounded-2xl shadow-2xl p-0 w-[min(94vw,560px)] overflow-hidden">
+    <div class="bg-slate-900 text-white px-5 py-4 flex justify-between items-center">
+      <div>
+        <h2 id="camera-title" class="text-lg font-bold">Sticker scannen</h2>
+        <p id="camera-subtitle" class="text-xs text-slate-300">Richt de camera op de sticker van de filamentrol.</p>
+      </div>
+      <button type="button" onclick="closeCamera()" class="text-slate-300 hover:text-white text-2xl leading-none" aria-label="Sluiten">×</button>
+    </div>
+    <div class="bg-black relative aspect-[4/3] flex items-center justify-center overflow-hidden">
+      <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+      <div id="camera-error" class="hidden p-6 text-center text-slate-200 text-sm space-y-2">
+        <p>Live camera is niet beschikbaar in deze browser of omgeving.</p>
+        <p class="text-xs text-slate-400">Kies hieronder een foto uit je galerij of maak een foto met je toestelcamera.</p>
+      </div>
+    </div>
+    <div class="p-4 bg-white flex flex-wrap items-center justify-between gap-2">
+      <button type="button" onclick="triggerGalleryFallback()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold">
+        Kies uit galerij
+      </button>
+      <button id="capture-btn" type="button" onclick="capturePhoto()" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">
+        Maak foto &amp; analyseer
+      </button>
+    </div>
+    <canvas id="camera-canvas" class="hidden"></canvas>
+  </dialog>
+
+  <!-- Verify Modal (AI result + doubt detection) -->
+  <dialog id="verify-modal" class="rounded-2xl shadow-2xl p-0 w-[min(94vw,600px)]">
+    <form id="verify-form" class="p-6 space-y-4" onsubmit="saveVerifiedFilament(event)">
+      <div class="flex justify-between items-start gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Controleer gescande gegevens</h2>
+          <p class="text-xs text-gray-500 mt-0.5">Controleer de uitgelezen waarden voordat je ze opslaat.</p>
+        </div>
+        <button type="button" onclick="closeVerify()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none" aria-label="Sluiten">×</button>
+      </div>
+
+      <div id="verify-warning" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm space-y-1">
+        <p class="font-semibold">⚠ Twijfel gedetecteerd bij één of meer velden</p>
+        <p id="verify-warning-text" class="text-xs"></p>
+      </div>
+
+      <div id="color-recheck-box" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-sm text-amber-900">
+          <p class="font-semibold">Kleur is onzeker</p>
+          <p class="text-xs text-amber-800">Maak een extra foto van het filament zelf om de kleur en HEX automatisch bij te werken.</p>
+        </div>
+        <button type="button" onclick="startScan('color')" class="shrink-0 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold">
+          Foto van filament maken
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <label class="text-xs font-semibold text-gray-600">Merk
+          <input name="merk" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Materiaal
+          <input name="materiaal" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Kleur
+          <input name="kleur" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Kleurcode (HEX)
+          <div class="mt-1 flex items-center gap-2">
+            <input name="kleurHex" type="color" value="#3b82f6" class="w-12 h-10 border border-gray-300 rounded-lg p-1 cursor-pointer">
+            <input id="verify-hex-text" type="text" value="#3b82f6" maxlength="7" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono uppercase">
+          </div>
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Diameter
+          <input name="diameter" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Gewicht per rol (kg)
+          <input name="gewichtPerRol" type="number" min="0.05" step="0.05" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Printtemperatuur
+          <input name="printTemp" required class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold text-gray-600">Bedtemperatuur
+          <input name="bedTemp" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        </label>
+      </div>
+
+      <label class="block text-xs font-semibold text-gray-600">Opmerking / artikelnummer
+        <input name="opmerking" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+      </label>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <button type="button" id="color-recheck-inline-btn" onclick="startScan('color')" class="text-xs font-semibold text-blue-600 hover:underline">
+          + Kleur verfijnen met foto van filament
+        </button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeVerify()" class="px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm font-medium">Annuleren</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Toevoegen aan voorraad</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <script>
-    const defaultInventory=[{merk:'Creality',materiaal:'EN-PLA',kleur:'Red',kleurHex:'#dc2626',diameter:'1.75mm',gewichtPerRol:1,printTemp:'195-220°C',bedTemp:'50-60°C',aantal:1,opmerking:'Code: 5B42612000020A'}];
+    const GEMINI_MODEL = 'gemini-3-flash-preview';
+    const defaultInventory = [
+      {
+        merk: 'Creality',
+        materiaal: 'EN-PLA',
+        kleur: 'Red',
+        kleurHex: '#dc2626',
+        diameter: '1.75mm',
+        gewichtPerRol: 1,
+        printTemp: '195-220°C',
+        bedTemp: '50-60°C',
+        aantal: 1,
+        opmerking: 'Code: 5B42612000020A'
+      }
+    ];
+
     let inventory;
-    try { const saved=localStorage.getItem('filamentInventory'); inventory=saved===null?defaultInventory:JSON.parse(saved); if(!Array.isArray(inventory)) throw new Error('Ongeldige voorraaddata'); }
-    catch(error) { inventory=defaultInventory; localStorage.removeItem('filamentInventory'); }
-    const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-    function saveInventory(){localStorage.setItem('filamentInventory',JSON.stringify(inventory));}
-    function render(){const body=document.getElementById('inventory');body.innerHTML='';let rolls=0,weight=0;const brands=new Set(),materials=new Set();
-      inventory.forEach((item,index)=>{const count=Number(item.aantal)||0,kg=Number(item.gewichtPerRol)||0;rolls+=count;weight+=count*kg;if(item.merk)brands.add(item.merk);if(item.materiaal)materials.add(item.materiaal);
-        const row=document.createElement('tr');row.className='hover:bg-slate-50';row.innerHTML=`<td class="py-3 px-3 font-semibold text-slate-900">${esc(item.merk)}</td><td class="py-3 px-3"><span class="bg-slate-100 px-2.5 py-1 rounded-md text-xs">${esc(item.materiaal)}</span></td><td class="py-3 px-3"><span class="inline-block w-4 h-4 rounded-full border align-middle mr-2" style="background-color:${/^#[0-9a-f]{6}$/i.test(item.kleurHex)?item.kleurHex:'#ccc'}"></span>${esc(item.kleur)}</td><td class="py-3 px-3">${esc(item.diameter)}</td><td class="py-3 px-3">${kg.toFixed(1)} kg</td><td class="py-3 px-3 text-orange-600">${esc(item.printTemp)}</td><td class="py-3 px-3 text-blue-600">${esc(item.bedTemp||'-')}</td><td class="py-3 px-3"><div class="flex items-center gap-2"><button onclick="updateCount(${index},-1)" aria-label="Aantal verlagen" class="w-7 h-7 rounded-lg bg-gray-200 font-bold">-</button><span class="w-6 text-center font-semibold">${count}</span><button onclick="updateCount(${index},1)" aria-label="Aantal verhogen" class="w-7 h-7 rounded-lg bg-gray-200 font-bold">+</button></div></td><td class="py-3 px-3 text-gray-500 text-xs">${esc(item.opmerking||'-')}</td><td class="py-3 px-3 text-right"><button onclick="deleteItem(${index})" class="text-red-500 hover:text-red-700" aria-label="Verwijderen">Verwijder</button></td>`;body.appendChild(row);});
-      document.getElementById('empty').classList.toggle('hidden',inventory.length!==0);document.getElementById('stat-rolls').textContent=rolls;document.getElementById('stat-weight').textContent=weight.toFixed(1).replace('.',',')+' kg';document.getElementById('stat-brands').textContent=brands.size;document.getElementById('stat-materials').textContent=materials.size?[...materials].join(', '):'-';}
-    function updateCount(index,delta){inventory[index].aantal=Math.max(0,(Number(inventory[index].aantal)||0)+delta);saveInventory();render();}
-    function deleteItem(index){inventory.splice(index,1);saveInventory();render();}
-    function openForm(){document.getElementById('filament-form').reset();document.getElementById('form-modal').showModal();}
-    function closeForm(){document.getElementById('form-modal').close();}
-    function saveFilament(event){event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));inventory.unshift({...data,gewichtPerRol:Number(data.gewichtPerRol),aantal:1});saveInventory();render();closeForm();showStatus('Filament toegevoegd aan je voorraad.','success');}
-    function showStatus(message,type='error'){const el=document.getElementById('status');el.textContent=message;el.className='px-6 py-4 text-sm border-b '+(type==='success'?'bg-emerald-50 border-emerald-200 text-emerald-800':'bg-amber-50 border-amber-200 text-amber-900');if(type==='success')setTimeout(()=>el.classList.add('hidden'),4500);}
-    function scanSticker(event){if(event.target.files?.length)showStatus('AI-stickerscannen vereist een beveiligde Gemini API-backend. Die kan niet veilig in een openbare GitHub Pages-pagina worden ingebouwd. Voeg de rol handmatig toe; je kunt wel een foto maken om de sticker te bekijken.');event.target.value='';}
-    function csvCell(value){return '"'+String(value??'').replaceAll('"','""')+'"';}
-    function exportToCSV(){const headers=['Merk','Materiaal','Kleur','Diameter','Gewicht per rol (kg)','Print Temp','Bed Temp','Aantal Rollen','Opmerking / Code'];const rows=inventory.map(item=>[item.merk,item.materiaal,item.kleur,item.diameter,Number(item.gewichtPerRol||0).toString().replace('.',','),item.printTemp,item.bedTemp||'-',item.aantal,item.opmerking]);const csv='\uFEFF'+[headers,...rows].map(row=>row.map(csvCell).join(';')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));link.download='filament_voorraad.csv';link.click();URL.revokeObjectURL(link.href);}
+    try {
+      const saved = localStorage.getItem('filamentInventory');
+      inventory = saved === null ? [...defaultInventory] : JSON.parse(saved);
+      if (!Array.isArray(inventory)) throw new Error('Ongeldige voorraaddata');
+    } catch (error) {
+      inventory = [...defaultInventory];
+      localStorage.removeItem('filamentInventory');
+    }
+
+    let serverProxyEnabled = false;
+    let activeScanMode = 'sticker'; // 'sticker' | 'color'
+    let activeStream = null;
+
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+
+    function normalizeHex(hex) {
+      const s = String(hex || '').trim();
+      if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase();
+      if (/^[0-9a-f]{6}$/i.test(s)) return '#' + s.toLowerCase();
+      return '#3b82f6';
+    }
+
+    function saveInventory() {
+      localStorage.setItem('filamentInventory', JSON.stringify(inventory));
+    }
+
+    function getApiKey() {
+      return (localStorage.getItem('geminiApiKey') || '').trim();
+    }
+
+    function updateApiStatusDot() {
+      const dot = document.getElementById('api-status-dot');
+      const ready = serverProxyEnabled || Boolean(getApiKey());
+      dot.className = 'absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-slate-900 ' +
+        (ready ? 'bg-emerald-400' : 'bg-amber-400');
+    }
+
+    async function detectServerProxy() {
+      if (!location.protocol.startsWith('http')) return;
+      try {
+        const res = await fetch('/api/config', { cache: 'no-store' });
+        if (!res.ok) return;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) return;
+        const data = await res.json();
+        serverProxyEnabled = Boolean(data && data.serverKeyConfigured);
+        document.getElementById('server-proxy-info').classList.toggle('hidden', !serverProxyEnabled);
+        updateApiStatusDot();
+      } catch (_) {
+        serverProxyEnabled = false;
+      }
+    }
+
+    function render() {
+      const body = document.getElementById('inventory');
+      body.innerHTML = '';
+      let rolls = 0;
+      let weight = 0;
+      const brands = new Set();
+      const materials = new Set();
+
+      inventory.forEach((item, index) => {
+        const count = Number(item.aantal) || 0;
+        const kg = Number(item.gewichtPerRol) || 0;
+        rolls += count;
+        weight += count * kg;
+        if (item.merk) brands.add(item.merk);
+        if (item.materiaal) materials.add(item.materiaal);
+
+        const safeHex = /^#[0-9a-f]{6}$/i.test(item.kleurHex) ? item.kleurHex : '#ccc';
+        const row = document.createElement('tr');
+        row.className = 'hover:bg-slate-50 transition';
+        row.innerHTML = `
+          <td class="py-3 px-3 font-semibold text-slate-900">${esc(item.merk)}</td>
+          <td class="py-3 px-3"><span class="bg-slate-100 px-2.5 py-1 rounded-md text-xs font-medium">${esc(item.materiaal)}</span></td>
+          <td class="py-3 px-3"><span class="inline-block w-4 h-4 rounded-full border border-gray-300 align-middle mr-2" style="background-color:${safeHex}"></span>${esc(item.kleur)}</td>
+          <td class="py-3 px-3">${esc(item.diameter)}</td>
+          <td class="py-3 px-3">${kg.toFixed(1).replace('.', ',')} kg</td>
+          <td class="py-3 px-3 text-orange-600 font-medium">${esc(item.printTemp)}</td>
+          <td class="py-3 px-3 text-blue-600 font-medium">${esc(item.bedTemp || '-')}</td>
+          <td class="py-3 px-3">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="updateCount(${index}, -1)" aria-label="Aantal verlagen" class="w-7 h-7 rounded-lg bg-gray-200 hover:bg-gray-300 font-bold">-</button>
+              <span class="w-6 text-center font-semibold">${count}</span>
+              <button type="button" onclick="updateCount(${index}, 1)" aria-label="Aantal verhogen" class="w-7 h-7 rounded-lg bg-gray-200 hover:bg-gray-300 font-bold">+</button>
+            </div>
+          </td>
+          <td class="py-3 px-3 text-gray-500 text-xs">${esc(item.opmerking || '-')}</td>
+          <td class="py-3 px-3 text-right">
+            <button type="button" onclick="deleteItem(${index})" class="text-red-500 hover:text-red-700 text-xs font-semibold" aria-label="Verwijderen">Verwijder</button>
+          </td>
+        `;
+        body.appendChild(row);
+      });
+
+      document.getElementById('empty').classList.toggle('hidden', inventory.length !== 0);
+      document.getElementById('stat-rolls').textContent = rolls;
+      document.getElementById('stat-weight').textContent = weight.toFixed(1).replace('.', ',') + ' kg';
+      document.getElementById('stat-brands').textContent = brands.size;
+      document.getElementById('stat-materials').textContent = materials.size ? [...materials].join(', ') : '-';
+    }
+
+    function updateCount(index, delta) {
+      inventory[index].aantal = Math.max(0, (Number(inventory[index].aantal) || 0) + delta);
+      saveInventory();
+      render();
+    }
+
+    function deleteItem(index) {
+      inventory.splice(index, 1);
+      saveInventory();
+      render();
+    }
+
+    function openForm() {
+      document.getElementById('filament-form').reset();
+      document.getElementById('form-modal').showModal();
+    }
+
+    function closeForm() {
+      document.getElementById('form-modal').close();
+    }
+
+    function saveFilament(event) {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(event.currentTarget));
+      inventory.unshift({
+        ...data,
+        kleurHex: normalizeHex(data.kleurHex),
+        gewichtPerRol: Number(data.gewichtPerRol) || 1,
+        aantal: 1
+      });
+      saveInventory();
+      render();
+      closeForm();
+      showStatus('Filament toegevoegd aan je voorraad.', 'success');
+    }
+
+    function showStatus(message, type = 'error') {
+      const el = document.getElementById('status');
+      el.textContent = message;
+      el.className = 'px-6 py-3.5 text-sm border-b ' + (
+        type === 'success'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          : type === 'info'
+            ? 'bg-blue-50 border-blue-200 text-blue-800'
+            : 'bg-amber-50 border-amber-200 text-amber-900'
+      );
+      if (type === 'success') {
+        setTimeout(() => el.classList.add('hidden'), 4500);
+      }
+    }
+
+    function setLoading(show, text = 'Foto analyseren met Gemini AI...') {
+      document.getElementById('loading-text').textContent = text;
+      document.getElementById('loading-overlay').classList.toggle('hidden', !show);
+    }
+
+    // Settings modal
+    function openSettings(alertMessage = '') {
+      const input = document.getElementById('api-key-input');
+      input.value = getApiKey();
+      const alertBox = document.getElementById('settings-alert');
+      if (alertMessage) {
+        alertBox.textContent = alertMessage;
+        alertBox.classList.remove('hidden');
+      } else {
+        alertBox.classList.add('hidden');
+      }
+      document.getElementById('server-proxy-info').classList.toggle('hidden', !serverProxyEnabled);
+      document.getElementById('settings-modal').showModal();
+    }
+
+    function closeSettings() {
+      document.getElementById('settings-modal').close();
+    }
+
+    function saveApiKey(event) {
+      event.preventDefault();
+      const key = document.getElementById('api-key-input').value.trim();
+      if (key) {
+        localStorage.setItem('geminiApiKey', key);
+        showStatus('Gemini API-sleutel lokaal opgeslagen in je browser.', 'success');
+      } else {
+        localStorage.removeItem('geminiApiKey');
+      }
+      updateApiStatusDot();
+      closeSettings();
+    }
+
+    function clearApiKey() {
+      localStorage.removeItem('geminiApiKey');
+      document.getElementById('api-key-input').value = '';
+      updateApiStatusDot();
+      showStatus('Opgeslagen API-sleutel verwijderd uit deze browser.', 'info');
+    }
+
+    // Camera & gallery scanner
+    async function startScan(mode = 'sticker') {
+      activeScanMode = mode;
+
+      if (!serverProxyEnabled && !getApiKey()) {
+        openSettings('Vul eerst eenmalig je gratis Gemini API-sleutel in om stickers te kunnen scannen.');
+        return;
+      }
+
+      const title = mode === 'color' ? 'Foto van filament (kleur)' : 'Sticker scannen';
+      const subtitle = mode === 'color'
+        ? 'Maak een duidelijke foto van de draad zelf voor de juiste kleur.'
+        : 'Richt de camera op de sticker van de filamentrol.';
+      document.getElementById('camera-title').textContent = title;
+      document.getElementById('camera-subtitle').textContent = subtitle;
+
+      const video = document.getElementById('camera-video');
+      const errorBox = document.getElementById('camera-error');
+      const captureBtn = document.getElementById('capture-btn');
+      errorBox.classList.add('hidden');
+      video.classList.remove('hidden');
+      captureBtn.disabled = false;
+      captureBtn.classList.remove('opacity-50');
+
+      const modal = document.getElementById('camera-modal');
+      if (!modal.open) modal.showModal();
+
+      stopCameraStream();
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          activeStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          video.srcObject = activeStream;
+        } catch (err) {
+          video.classList.add('hidden');
+          errorBox.classList.remove('hidden');
+          captureBtn.disabled = true;
+          captureBtn.classList.add('opacity-50');
+        }
+      } else {
+        video.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+        captureBtn.disabled = true;
+        captureBtn.classList.add('opacity-50');
+      }
+    }
+
+    function stopCameraStream() {
+      if (activeStream) {
+        activeStream.getTracks().forEach((track) => track.stop());
+        activeStream = null;
+      }
+      const video = document.getElementById('camera-video');
+      video.srcObject = null;
+    }
+
+    function closeCamera() {
+      stopCameraStream();
+      const modal = document.getElementById('camera-modal');
+      if (modal.open) modal.close();
+    }
+
+    function triggerGalleryFallback() {
+      const input = document.getElementById('file-input');
+      input.value = '';
+      input.click();
+    }
+
+    async function capturePhoto() {
+      const video = document.getElementById('camera-video');
+      if (!video.videoWidth || !video.videoHeight) {
+        triggerGalleryFallback();
+        return;
+      }
+      const maxDim = 1280;
+      const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+      const canvas = document.getElementById('camera-canvas');
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const base64 = dataUrl.split(',')[1];
+      closeCamera();
+      await analyzeImage(base64, 'image/jpeg', activeScanMode);
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      closeCamera();
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const result = String(reader.result || '');
+        const [meta, base64] = result.split(',');
+        const mimeMatch = meta.match(/data:([^;]+);/);
+        const mimeType = mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg');
+        if (base64) {
+          await analyzeImage(base64, mimeType, activeScanMode);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Gemini payloads (used both for direct browser call and mirrored in Docker server.js)
+    function buildStickerRequest(base64, mimeType) {
+      return {
+        contents: [{
+          parts: [
+            {
+              text: [
+                'Analyseer deze sticker van een 3D-printer filamentrol.',
+                'Geef alle gegevens terug in het gevraagde JSON-formaat.',
+                'Regels:',
+                '- Gewicht als getal in kg (bijv. 1000g -> 1, 250g -> 0.25).',
+                '- kleurHex als geldige 7-tekens HEX-code (bijv. #dc2626).',
+                '- opmerking: artikelnummer, batchcode of extra info.',
+                '- onzekereVelden: array met exacte veldnamen waarover je twijfelt of die moeilijk leesbaar zijn. Kies alleen uit: merk, materiaal, kleur, kleurHex, diameter, gewicht, printTemp, bedTemp, opmerking.',
+                '- kleurOnzeker: true als de kleur niet duidelijk op de sticker staat of de kleurtint onzeker is.'
+              ].join('\n')
+            },
+            { inline_data: { mime_type: mimeType, data: base64 } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              merk: { type: 'STRING' },
+              materiaal: { type: 'STRING' },
+              kleur: { type: 'STRING' },
+              kleurHex: { type: 'STRING' },
+              diameter: { type: 'STRING' },
+              gewicht: { type: 'NUMBER' },
+              printTemp: { type: 'STRING' },
+              bedTemp: { type: 'STRING' },
+              opmerking: { type: 'STRING' },
+              onzekereVelden: {
+                type: 'ARRAY',
+                items: { type: 'STRING' }
+              },
+              kleurOnzeker: { type: 'BOOLEAN' }
+            },
+            required: ['merk', 'materiaal', 'kleur', 'kleurHex', 'diameter', 'gewicht', 'printTemp', 'bedTemp', 'opmerking', 'onzekereVelden', 'kleurOnzeker']
+          }
+        }
+      };
+    }
+
+    function buildColorRequest(base64, mimeType) {
+      return {
+        contents: [{
+          parts: [
+            {
+              text: 'Bepaal de hoofdkleur van het 3D-printer filament op deze foto. Geef een duidelijke kleurnaam (in het Nederlands of gangbare Engelse naam) en een zo nauwkeurig mogelijke HEX-kleurcode terug.'
+            },
+            { inline_data: { mime_type: mimeType, data: base64 } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              kleur: { type: 'STRING' },
+              kleurHex: { type: 'STRING' }
+            },
+            required: ['kleur', 'kleurHex']
+          }
+        }
+      };
+    }
+
+    async function callGemini(base64, mimeType, mode) {
+      if (serverProxyEnabled) {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode, imageBase64: base64, mimeType })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Serverfout (${res.status})`);
+        }
+        return data;
+      }
+
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        throw new Error('Geen Gemini API-sleutel ingesteld.');
+      }
+
+      const body = mode === 'color'
+        ? buildColorRequest(base64, mimeType)
+        : buildStickerRequest(base64, mimeType);
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = json?.error?.message || `Gemini API-fout (${res.status})`;
+        throw new Error(msg);
+      }
+
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        throw new Error('Leeg antwoord ontvangen van Gemini.');
+      }
+      return JSON.parse(text);
+    }
+
+    async function analyzeImage(base64, mimeType, mode) {
+      setLoading(true, mode === 'color'
+        ? 'Kleur van het filament herkennen...'
+        : 'Sticker uitlezen met Gemini AI...');
+      try {
+        const result = await callGemini(base64, mimeType, mode);
+        if (mode === 'color') {
+          applyColorUpdate(result);
+        } else {
+          openVerifyModal(result);
+        }
+      } catch (err) {
+        showStatus('AI-analyse mislukt: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // Verify modal logic
+    function openVerifyModal(data) {
+      const form = document.getElementById('verify-form');
+      form.querySelectorAll('.field-uncertain').forEach((el) => el.classList.remove('field-uncertain'));
+
+      const hex = normalizeHex(data.kleurHex);
+      const gewichtVal = Number(data.gewicht ?? data.gewichtPerRol ?? 1) || 1;
+
+      form.merk.value = data.merk || '';
+      form.materiaal.value = data.materiaal || 'PLA';
+      form.kleur.value = data.kleur || '';
+      form.kleurHex.value = hex;
+      document.getElementById('verify-hex-text').value = hex.toUpperCase();
+      form.diameter.value = data.diameter || '1.75mm';
+      form.gewichtPerRol.value = gewichtVal;
+      form.printTemp.value = data.printTemp || '';
+      form.bedTemp.value = data.bedTemp || '';
+      form.opmerking.value = data.opmerking || '';
+
+      const uncertain = Array.isArray(data.onzekereVelden) ? data.onzekereVelden : [];
+      const kleurOnzeker = Boolean(data.kleurOnzeker);
+
+      const fieldMap = {
+        merk: form.merk,
+        materiaal: form.materiaal,
+        kleur: form.kleur,
+        kleurHex: document.getElementById('verify-hex-text'),
+        diameter: form.diameter,
+        gewicht: form.gewichtPerRol,
+        gewichtPerRol: form.gewichtPerRol,
+        printTemp: form.printTemp,
+        bedTemp: form.bedTemp,
+        opmerking: form.opmerking
+      };
+
+      const labels = {
+        merk: 'Merk',
+        materiaal: 'Materiaal',
+        kleur: 'Kleur',
+        kleurHex: 'Kleurcode',
+        diameter: 'Diameter',
+        gewicht: 'Gewicht',
+        printTemp: 'Print Temp.',
+        bedTemp: 'Bed Temp.',
+        opmerking: 'Opmerking'
+      };
+
+      const flaggedLabels = new Set();
+      uncertain.forEach((key) => {
+        if (fieldMap[key]) {
+          fieldMap[key].classList.add('field-uncertain');
+          flaggedLabels.add(labels[key] || key);
+        }
+      });
+
+      if (kleurOnzeker) {
+        form.kleur.classList.add('field-uncertain');
+        document.getElementById('verify-hex-text').classList.add('field-uncertain');
+        flaggedLabels.add('Kleur');
+      }
+
+      document.getElementById('color-recheck-box').classList.toggle('hidden', !kleurOnzeker);
+      document.getElementById('color-recheck-inline-btn').classList.toggle('hidden', kleurOnzeker);
+
+      const warningBox = document.getElementById('verify-warning');
+      if (flaggedLabels.size > 0) {
+        warningBox.classList.remove('hidden');
+        document.getElementById('verify-warning-text').textContent =
+          'Geel gemarkeerde velden graag extra controleren: ' + [...flaggedLabels].join(', ') + '.';
+      } else {
+        warningBox.classList.add('hidden');
+      }
+
+      document.getElementById('verify-modal').showModal();
+    }
+
+    function applyColorUpdate(data) {
+      const form = document.getElementById('verify-form');
+      const hex = normalizeHex(data.kleurHex);
+      if (data.kleur) form.kleur.value = data.kleur;
+      form.kleurHex.value = hex;
+      document.getElementById('verify-hex-text').value = hex.toUpperCase();
+      form.kleur.classList.remove('field-uncertain');
+      document.getElementById('verify-hex-text').classList.remove('field-uncertain');
+      document.getElementById('color-recheck-box').classList.add('hidden');
+      document.getElementById('color-recheck-inline-btn').classList.remove('hidden');
+      if (!document.getElementById('verify-modal').open) {
+        document.getElementById('verify-modal').showModal();
+      }
+      showStatus(`Kleur bijgewerkt op basis van filamentfoto: ${data.kleur} (${hex.toUpperCase()})`, 'success');
+    }
+
+    function closeVerify() {
+      document.getElementById('verify-modal').close();
+    }
+
+    function saveVerifiedFilament(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      inventory.unshift({
+        merk: form.merk.value.trim(),
+        materiaal: form.materiaal.value.trim(),
+        kleur: form.kleur.value.trim(),
+        kleurHex: normalizeHex(form.kleurHex.value),
+        diameter: form.diameter.value.trim(),
+        gewichtPerRol: Number(form.gewichtPerRol.value) || 1,
+        printTemp: form.printTemp.value.trim(),
+        bedTemp: form.bedTemp.value.trim(),
+        opmerking: form.opmerking.value.trim(),
+        aantal: 1
+      });
+      saveInventory();
+      render();
+      closeVerify();
+      showStatus('Gescande filamentrol opgeslagen in je voorraad!', 'success');
+    }
+
+    // Sync color picker & hex text input in verify modal
+    const verifyColorPicker = document.querySelector('#verify-form input[name="kleurHex"]');
+    const verifyHexText = document.getElementById('verify-hex-text');
+    verifyColorPicker.addEventListener('input', () => {
+      verifyHexText.value = verifyColorPicker.value.toUpperCase();
+    });
+    verifyHexText.addEventListener('input', () => {
+      if (/^#[0-9a-f]{6}$/i.test(verifyHexText.value.trim())) {
+        verifyColorPicker.value = verifyHexText.value.trim();
+      }
+    });
+
+    // Clean up camera when dialog closes via Escape
+    document.getElementById('camera-modal').addEventListener('close', stopCameraStream);
+
+    // Dutch Excel CSV export (UTF-8 BOM, semicolon delimiter, comma decimal)
+    function csvCell(value) {
+      return '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    }
+
+    function exportToCSV() {
+      const headers = [
+        'Merk', 'Materiaal', 'Kleur', 'Diameter',
+        'Gewicht per rol (kg)', 'Print Temp', 'Bed Temp',
+        'Aantal Rollen', 'Opmerking / Code'
+      ];
+      const rows = inventory.map((item) => [
+        item.merk,
+        item.materiaal,
+        item.kleur,
+        item.diameter,
+        Number(item.gewichtPerRol || 0).toString().replace('.', ','),
+        item.printTemp,
+        item.bedTemp || '-',
+        item.aantal,
+        item.opmerking || ''
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      link.download = 'filament_voorraad.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    // Init
+    updateApiStatusDot();
+    detectServerProxy();
     render();
   </script>
 </body>
