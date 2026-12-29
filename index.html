@@ -107,6 +107,7 @@
       <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
       <p id="loading-text" class="font-semibold text-slate-900">Foto analyseren met Gemini AI...</p>
       <p class="text-xs text-gray-500">Even geduld, de sticker wordt uitgelezen.</p>
+      <button type="button" onclick="cancelAnalysis()" class="mt-1 px-4 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Annuleren</button>
     </div>
   </div>
 
@@ -319,6 +320,7 @@
     let serverProxyEnabled = false;
     let activeScanMode = 'sticker'; // 'sticker' | 'color'
     let activeStream = null;
+    let activeAbortController = null;
 
     const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -604,14 +606,38 @@
       const reader = new FileReader();
       reader.onload = async () => {
         const result = String(reader.result || '');
-        const [meta, base64] = result.split(',');
-        const mimeMatch = meta.match(/data:([^;]+);/);
-        const mimeType = mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg');
-        if (base64) {
-          await analyzeImage(base64, mimeType, activeScanMode);
+        try {
+          const resized = await resizeDataUrl(result, 1280, 0.85);
+          const base64 = resized.split(',')[1];
+          if (base64) {
+            await analyzeImage(base64, 'image/jpeg', activeScanMode);
+          }
+        } catch {
+          const [meta, base64] = result.split(',');
+          const mimeMatch = meta.match(/data:([^;]+);/);
+          const mimeType = mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg');
+          if (base64) {
+            await analyzeImage(base64, mimeType, activeScanMode);
+          }
         }
       };
       reader.readAsDataURL(file);
+    }
+
+    function resizeDataUrl(dataUrl, maxDim = 1280, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.naturalWidth * scale);
+          canvas.height = Math.round(img.naturalHeight * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
     }
 
     // Gemini payloads (used both for direct browser call and mirrored in Docker server.js)
@@ -635,6 +661,7 @@
           ]
         }],
         generationConfig: {
+          ...(GEMINI_MODEL.startsWith('gemini-3') ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}),
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'OBJECT',
@@ -671,6 +698,7 @@
           ]
         }],
         generationConfig: {
+          ...(GEMINI_MODEL.startsWith('gemini-3') ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}),
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'OBJECT',
@@ -684,12 +712,30 @@
       };
     }
 
-    async function callGemini(base64, mimeType, mode) {
+    function extractJsonText(apiJson) {
+      const parts = apiJson?.candidates?.[0]?.content?.parts;
+      if (!Array.isArray(parts)) return '';
+      const textPart = parts.find((p) => !p.thought && typeof p.text === 'string' && p.text.trim())
+        || parts.find((p) => typeof p.text === 'string' && p.text.trim());
+      if (!textPart) return '';
+      return textPart.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+    }
+
+    function cancelAnalysis() {
+      if (activeAbortController) {
+        activeAbortController.abort();
+        activeAbortController = null;
+      }
+      setLoading(false);
+    }
+
+    async function callGemini(base64, mimeType, mode, signal) {
       if (serverProxyEnabled) {
         const res = await fetch('/api/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode, imageBase64: base64, mimeType })
+          body: JSON.stringify({ mode, imageBase64: base64, mimeType }),
+          signal
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -711,7 +757,8 @@
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        signal
       });
 
       const json = await res.json().catch(() => ({}));
@@ -720,7 +767,7 @@
         throw new Error(msg);
       }
 
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const text = extractJsonText(json);
       if (!text) {
         throw new Error('Leeg antwoord ontvangen van Gemini.');
       }
@@ -728,19 +775,31 @@
     }
 
     async function analyzeImage(base64, mimeType, mode) {
+      if (activeAbortController) activeAbortController.abort();
+      activeAbortController = new AbortController();
+      const timeoutId = setTimeout(() => {
+        if (activeAbortController) activeAbortController.abort();
+      }, 45000);
+
       setLoading(true, mode === 'color'
         ? 'Kleur van het filament herkennen...'
         : 'Sticker uitlezen met Gemini AI...');
       try {
-        const result = await callGemini(base64, mimeType, mode);
+        const result = await callGemini(base64, mimeType, mode, activeAbortController.signal);
         if (mode === 'color') {
           applyColorUpdate(result);
         } else {
           openVerifyModal(result);
         }
       } catch (err) {
-        showStatus('AI-analyse mislukt: ' + err.message, 'error');
+        if (err.name === 'AbortError') {
+          showStatus('AI-analyse geannuleerd of time-out (45s). Probeer het opnieuw.', 'error');
+        } else {
+          showStatus('AI-analyse mislukt: ' + err.message, 'error');
+        }
       } finally {
+        clearTimeout(timeoutId);
+        activeAbortController = null;
         setLoading(false);
       }
     }

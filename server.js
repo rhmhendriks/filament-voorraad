@@ -47,6 +47,10 @@ function readJsonBody(req) {
 }
 
 function buildGeminiPayload(mode, imageBase64, mimeType) {
+  const thinkingConfig = GEMINI_MODEL.startsWith('gemini-3')
+    ? { thinkingLevel: 'minimal' }
+    : undefined;
+
   if (mode === 'color') {
     return {
       contents: [{
@@ -58,6 +62,7 @@ function buildGeminiPayload(mode, imageBase64, mimeType) {
         ]
       }],
       generationConfig: {
+        ...(thinkingConfig ? { thinkingConfig } : {}),
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
@@ -90,6 +95,7 @@ function buildGeminiPayload(mode, imageBase64, mimeType) {
       ]
     }],
     generationConfig: {
+      ...(thinkingConfig ? { thinkingConfig } : {}),
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -115,6 +121,15 @@ function buildGeminiPayload(mode, imageBase64, mimeType) {
   };
 }
 
+function extractJsonText(apiJson) {
+  const parts = apiJson?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  const textPart = parts.find((p) => !p.thought && typeof p.text === 'string' && p.text.trim())
+    || parts.find((p) => typeof p.text === 'string' && p.text.trim());
+  if (!textPart) return '';
+  return textPart.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+}
+
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -138,6 +153,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    const startedAt = Date.now();
     try {
       const body = await readJsonBody(req);
       const mode = body.mode === 'color' ? 'color' : 'sticker';
@@ -151,31 +167,44 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const sizeKb = Math.round((imageBase64.length * 3) / 4 / 1024);
+      console.log(`[analyze] start mode=${mode} model=${GEMINI_MODEL} image=${sizeKb}KB`);
+
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
       const apiRes = await fetch(geminiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildGeminiPayload(mode, imageBase64, mimeType))
+        body: JSON.stringify(buildGeminiPayload(mode, imageBase64, mimeType)),
+        signal: AbortSignal.timeout(40000)
       });
 
       const apiJson = await apiRes.json().catch(() => ({}));
+      const elapsedMs = Date.now() - startedAt;
       if (!apiRes.ok) {
+        console.error(`[analyze] error status=${apiRes.status} elapsed=${elapsedMs}ms msg=${apiJson?.error?.message || 'unknown'}`);
         sendJson(res, apiRes.status, {
           error: apiJson?.error?.message || `Gemini API-fout (${apiRes.status})`
         });
         return;
       }
 
-      const text = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const text = extractJsonText(apiJson);
       if (!text) {
+        console.error(`[analyze] empty response elapsed=${elapsedMs}ms`);
         sendJson(res, 502, { error: 'Leeg antwoord ontvangen van Gemini API.' });
         return;
       }
 
       const parsed = JSON.parse(text);
+      console.log(`[analyze] ok mode=${mode} elapsed=${elapsedMs}ms`);
       sendJson(res, 200, parsed);
     } catch (err) {
-      sendJson(res, err.status || 500, { error: err.message || 'Interne serverfout.' });
+      const elapsedMs = Date.now() - startedAt;
+      const isTimeout = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      console.error(`[analyze] exception elapsed=${elapsedMs}ms timeout=${isTimeout} msg=${err.message}`);
+      sendJson(res, isTimeout ? 504 : (err.status || 500), {
+        error: isTimeout ? 'Time-out bij Gemini API (40s).' : (err.message || 'Interne serverfout.')
+      });
     }
     return;
   }
