@@ -8,8 +8,9 @@ Een lichte, Nederlandstalige web-app om je 3D-printer filamentvoorraad bij te ho
 
 ## Functies
 
-- **Voorraadoverzicht** met statistieken (totaal rollen, totaal gewicht, merken, materialen) en `+/-` knoppen.
-- **Lokale opslag** in je browser via `localStorage` (`filamentInventory`).
+- **Voorraadoverzicht** met statistieken (totaal rollen, totaal gewicht, merken, materialen), optionele **opslaglocatie** en `+/-` knoppen.
+- **Lokale opslag** in je browser via `localStorage` (`filamentInventory`) — en in Docker **gedeelde opslag** op `/data/inventory.json` zodat web-app en AI's (via MCP) dezelfde voorraad gebruiken.
+- **MCP-server (ingebouwd in Docker)** op `/mcp` waarmee Antigravity, Claude, Cursor en andere AI-assistenten je voorraad kunnen lezen, filamenten kunnen toevoegen, aantallen kunnen bijwerken en opslaglocaties kunnen aanpassen.
 - **Excel-export (`.csv`)** met UTF-8 BOM, puntkomma (`;`) als scheidingsteken en komma (`,`) voor decimalen.
 - **Live camera-scanner** met automatische fallback naar de galerij.
 - **Gemini AI-stickeranalyse** (`gemini-3-flash-preview` met gestructureerde JSON-output) voor merk, materiaal, kleur, kleurcode (HEX), diameter, gewicht, print-/bedtemperatuur en opmerking/artikelnummer.
@@ -62,4 +63,39 @@ De container bevat een kleine ingebouwde server-side proxy (`server.js`). Daardo
 #### Optie B: Via Project / Docker Compose
 Plak de inhoud van [`docker-compose.yml`](docker-compose.yml) in een nieuw project in de UGREEN Docker-app en vervang `JOUW_GEMINI_API_KEY_HIER` door je eigen sleutel.
 
-> **Let op over de live camera op je telefoon:** moderne browsers staan live cameragebruik (`getUserMedia`) alleen toe via `https://` of `localhost`. Via `http://<NAS-IP>:8080` schakelt de app automatisch over naar de knop **Kies uit galerij / toestelcamera**. Wil je ook op je NAS de live preview gebruiken, zet de container dan achter HTTPS (bijv. via de ingebouwde reverse proxy op je NAS).
+> **Let op over de live camera op je telefoon:** moderne browsers staan live cameragebruik (`getUserMedia`) alleen toe via `https://` of `localhost`. Via `http://<NAS-IP>:64111` schakelt de app automatisch over naar de knop **Kies uit galerij / toestelcamera**. Wil je ook op je NAS de live preview gebruiken, zet de container dan achter HTTPS (bijv. via de ingebouwde reverse proxy op je NAS).
+
+---
+
+## MCP-koppeling (voor Antigravity en andere AI's)
+
+De Docker-container bevat een ingebouwde **MCP-server** (Streamable HTTP JSON-RPC 2.0, zonder extra dependencies) op:
+
+```text
+http://<IP-van-je-NAS>:64111/mcp
+```
+
+### Beschikbare MCP-tools
+- `get_inventory` — lees voorraad + statistieken (optioneel filteren op `merk`, `materiaal`, `kleur` of `opslaglocatie`).
+- `add_filament` — voeg een nieuwe filamentrol toe (inclusief optionele `opslaglocatie` en `opmerking`).
+- `update_filament_count` — verhoog/verlaag (`delta`) of zet (`aantal`) het aantal rollen.
+- `update_filament` — werk o.a. `opslaglocatie`, `opmerking`, `kleur` of `kleurHex` bij.
+- `delete_filament` — verwijder een filamentrol op basis van `id`.
+
+### Beveiliging (optioneel)
+Zet in je `docker-compose.yml` de variabele `MCP_API_KEY` om `/mcp` te beveiligen met een Bearer token. Laat je hem weg, dan is `/mcp` open binnen je lokale netwerk.
+
+### Voorbeeld MCP-configuratie
+```json
+{
+  "mcpServers": {
+    "filament-voorraad": {
+      "url": "http://<IP-van-je-NAS>:64111/mcp",
+      "headers": {
+        "Authorization": "Bearer JOUW_GEHEIME_MCP_TOKEN"
+      }
+    }
+  }
+}
+```
+*(Gebruik je geen `MCP_API_KEY`, laat dan het `headers`-blok weg.)*

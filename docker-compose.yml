@@ -4,8 +4,15 @@ services:
     container_name: filament-voorraad
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "64111:8080"
+    volumes:
+      - filament-data:/data
     environment:
       # Plak hier je eigen Gemini API-sleutel (alleen lokaal op je NAS, niet in GitHub!)
       - GEMINI_API_KEY=JOUW_GEMINI_API_KEY_HIER
       - GEMINI_MODEL=gemini-3-flash-preview
+      # Optioneel: stel een token in om het /mcp endpoint te beveiligen met Bearer auth
+      # - MCP_API_KEY=JOUW_GEHEIME_MCP_TOKEN
+
+volumes:
+  filament-data:
